@@ -1,0 +1,271 @@
+<!-- DEPLOY MARKER: C+ 2025-12-30 -->
+
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#ffffff" />
+  <title>C+ • Abrir ou baixar</title>
+
+  <!-- SEO básico -->
+  <meta name="description" content="Baixe o app C+ na App Store ou Google Play." />
+
+  <style>
+    :root{
+      --bg:#fff; --fg:#0b0b0b; --muted:#6b7280; --border:#e5e7eb;
+      --btn:#111827; --btnfg:#fff; --btn2:#f3f4f6; --btn2fg:#111827;
+      --radius:14px; --shadow:0 10px 30px rgba(0,0,0,.08);
+      --max:520px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; min-height:100vh; display:grid; place-items:center;
+      background:var(--bg); color:var(--fg);
+      font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial;
+    }
+    .wrap{
+      width:min(var(--max),calc(100% - 32px));
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:24px;
+      text-align:center;
+    }
+    .logo{
+      display:block;
+      width:180px;
+      height:auto;
+      margin:6px auto 18px;
+    }
+    h1{ margin:0 0 8px; font-size:22px; letter-spacing:-0.02em; }
+    p{ margin:0 0 18px; color:var(--muted); line-height:1.45; font-size:14px; }
+    .buttons{ display:grid; gap:10px; margin-top:10px; }
+    a.btn{
+      display:inline-flex; align-items:center; justify-content:center;
+      text-decoration:none; padding:12px 14px;
+      border-radius:12px; border:1px solid var(--border);
+      font-weight:600; user-select:none;
+      transition:transform .04s ease, filter .1s ease;
+    }
+    a.btn:active{ transform:translateY(1px); }
+    .primary{ background:var(--btn); color:var(--btnfg); border-color:transparent; }
+    .secondary{ background:var(--btn2); color:var(--btn2fg); }
+    .small{ margin-top:14px; font-size:12px; color:var(--muted); }
+    .hidden{ display:none !important; }
+  </style>
+
+  <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+  <script id="recaptcha-script" async defer></script>
+</head>
+
+<body>
+  <!-- UI fallback (Windows/Linux/Unknown). Também serve se JS for bloqueado -->
+  <main class="wrap hidden" id="fallback-ui" aria-live="polite">
+    <img class="logo" src="https://cmais.copastur.com.br/images/newLogo.svg" alt="C+" loading="eager" />
+    <h1>C+</h1>
+    <p>Baixe o app C+ na loja de sua preferência.</p>
+
+    <div class="buttons">
+      <a class="btn primary" id="btn-android"
+         href="https://play.google.com/store/apps/details?id=com.mobility.copastur"
+         rel="noopener">
+        Abrir na Google Play
+      </a>
+      <a class="btn secondary" id="btn-ios"
+         href="https://apps.apple.com/br/app/c-copastur/id6449439333"
+         rel="noopener">
+        Abrir na App Store
+      </a>
+    </div>
+
+    <div class="small">
+      Dica: no celular, este link te leva direto para a loja correta.
+    </div>
+
+    <noscript>
+      <div class="small" style="margin-top:10px;">
+        JavaScript está desativado. Use os botões acima para abrir a loja.
+      </div>
+    </noscript>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // Links
+      const STORE_IOS = "https://apps.apple.com/br/app/c-copastur/id6449439333";
+      const STORE_ANDROID = "https://play.google.com/store/apps/details?id=com.mobility.copastur";
+      const LOGO_URL = "https://cmais.copastur.com.br/images/newLogo.svg";
+      const WEB_FALLBACK_BASE = "https://cmais.copastur.com.br/";
+      // Ajuste caso o schema real do app seja diferente.
+      const APP_DEEPLINK_BASE = "cmais://open";
+
+      // Segurança: evita loops caso um dia o hosting use redirects/rewrites estranhos
+      const REDIRECT_FLAG_KEY = "cplus_redirected";
+      const MAX_REDIRECTS_PER_SESSION = 1;
+
+      function getSessionRedirectCount() {
+        try { return Number(sessionStorage.getItem(REDIRECT_FLAG_KEY) || "0"); }
+        catch { return 0; }
+      }
+      function incSessionRedirectCount() {
+        try { sessionStorage.setItem(REDIRECT_FLAG_KEY, String(getSessionRedirectCount() + 1)); }
+        catch {}
+      }
+
+      function safeAssign(url) {
+        try { window.location.assign(url); }
+        catch { window.location.href = url; }
+      }
+
+      function buildUrlWithCurrentQuery(baseUrl) {
+        const url = new URL(baseUrl);
+        const current = new URLSearchParams(window.location.search || "");
+        current.forEach((value, key) => {
+          url.searchParams.append(key, value);
+        });
+        return url.toString();
+      }
+
+      function tryOpenAppThenFallback(appUrl, fallbackUrl, timeoutMs) {
+        let appOpened = false;
+
+        function markOpened() { appOpened = true; }
+
+        window.addEventListener("pagehide", markOpened, { once: true });
+        document.addEventListener("visibilitychange", function onVisibilityChange() {
+          if (document.hidden) {
+            appOpened = true;
+            document.removeEventListener("visibilitychange", onVisibilityChange);
+          }
+        });
+
+        setTimeout(function () {
+          if (!appOpened) {
+            safeAssign(fallbackUrl);
+          }
+        }, timeoutMs || 1800);
+
+        safeAssign(appUrl);
+      }
+
+      function showFallback() {
+        const ui = document.getElementById("fallback-ui");
+        const btnAndroid = document.getElementById("btn-android");
+        const btnIOS = document.getElementById("btn-ios");
+
+        // Garante que os hrefs estão corretos mesmo se alguém mexer no HTML
+        btnAndroid.href = STORE_ANDROID;
+        btnIOS.href = STORE_IOS;
+
+        // pré-carrega a logo (melhora UX)
+        try {
+          const img = new Image();
+          img.src = LOGO_URL;
+        } catch {}
+
+        ui.classList.remove("hidden");
+      }
+
+      function detectPlatform() {
+        const ua = navigator.userAgent || "";
+        const p = navigator.platform || "";
+        const maxTouch = navigator.maxTouchPoints || 0;
+
+        const isAndroid = /Android/i.test(ua);
+        const isIOS = /iPhone|iPad|iPod/i.test(ua);
+        // iPadOS pode aparecer como MacIntel com touch
+        const isIPadOS = (p === "MacIntel" && maxTouch > 1);
+
+        const isMac = /Mac/i.test(p) && !isIPadOS;
+        const isWindows = /Win/i.test(p);
+        const isLinux = /Linux/i.test(p) && !isAndroid;
+
+        return {
+          isAndroid,
+          isIOS: isIOS || isIPadOS,
+          isMac,
+          isWindows,
+          isLinux
+        };
+      }
+
+      // --- Execução ---
+      // Verifica se há parâmetro redirect=false na URL
+      const urlParams = new URLSearchParams(window.location.search);
+      const shouldRedirect = urlParams.get('redirect') !== 'false';
+
+      // Se redirect=false, mostra apenas a página sem redirecionar
+      if (!shouldRedirect) {
+        showFallback();
+        return;
+      }
+
+      const pf = detectPlatform();
+      const redirectCount = getSessionRedirectCount();
+
+      // Se já redirecionou nesta sessão, não tenta de novo (evita loop)
+      if (redirectCount >= MAX_REDIRECTS_PER_SESSION) {
+        showFallback();
+        return;
+      }
+
+      const webFallbackUrl = buildUrlWithCurrentQuery(WEB_FALLBACK_BASE);
+      const appDeepLinkUrl = buildUrlWithCurrentQuery(APP_DEEPLINK_BASE);
+
+      // Regras:
+      // - Mobile (iOS/Android) -> tenta abrir app; se falhar, cai no site com query params
+      // - Desktop/unknown -> mantém página de fallback com botões
+      if (pf.isIOS) {
+        incSessionRedirectCount();
+        tryOpenAppThenFallback(appDeepLinkUrl, webFallbackUrl, 1800);
+        return;
+      }
+
+      if (pf.isAndroid) {
+        incSessionRedirectCount();
+        tryOpenAppThenFallback(appDeepLinkUrl, webFallbackUrl, 1500);
+        return;
+      }
+
+      if (pf.isWindows || pf.isLinux) {
+        showFallback();
+        return;
+      }
+
+      // Qualquer outro caso (unknown)
+      showFallback();
+    })();
+  </script>
+
+  <script>
+      var scriptAdded = false;
+  
+         function executeCaptcha(siteKey, action){
+          if(typeof Captcha!=="undefined"){
+              grecaptcha.ready(function() {
+              grecaptcha.execute(siteKey, { action }).then(function(token) {
+              Captcha.postMessage(token);
+              });
+             });
+          }
+        }
+  
+      function readyCaptcha(dataSiteKey, action) {
+        if (!scriptAdded) {
+          var script = document.createElement('script');
+          script.type = 'text/javascript';
+          script.src = `https://www.google.com/recaptcha/api.js?render=${dataSiteKey}`;
+          var head = document.getElementsByTagName('head')[0];
+          head.appendChild(script);
+          script.onload = function() {
+          };
+          scriptAdded = true;
+        }
+      }
+  
+  </script>
+</body>
+</html>
